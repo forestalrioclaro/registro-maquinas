@@ -112,6 +112,7 @@ main{max-width:880px;margin:0 auto;padding:20px}
 .fl-tit{min-width:210px;font-size:1.05rem}
 .fl-tit b{color:var(--verde);font-size:1.25rem}
 .fila-largo .chips{margin:0}
+.fl-maq{flex-basis:100%;color:var(--gris);font-size:.9rem;margin:0}
 /* ---------- Aviso flotante que bloquea la pantalla mientras se guarda ---------- */
 .bloqueo{position:fixed;inset:0;z-index:100;background:rgba(43,44,46,.45);display:flex;align-items:center;justify-content:center;padding:20px}
 .bloqueo-caja{background:var(--superficie);border-radius:12px;padding:26px 30px;min-width:250px;max-width:90vw;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.25)}
@@ -436,7 +437,7 @@ async function cargarResumen(){
     areas.forEach(a => a.operativas.forEach(m => {
       const l = normalizar(a.ex[m]);
       porLargo[l] = porLargo[l] || {};
-      porLargo[l][a.hoja] = (porLargo[l][a.hoja] || 0) + 1;
+      porLargo[l][a.hoja] = (porLargo[l][a.hoja] || []).concat(m);   // nombres de las máquinas
     }));
     const total = areas.reduce((s, a) => s + a.operativas.length, 0);
 
@@ -454,12 +455,17 @@ async function cargarResumen(){
     }).join("");
 
     const filas = Object.keys(porLargo).sort(ordenFormato).map(l => {
-      const n = Object.values(porLargo[l]).reduce((s, x) => s + x, 0);
-      const chips = DATOS.pestanas.filter(p => porLargo[l][p.hoja])
-        .map(p => `<li class="chip"><b>${porLargo[l][p.hoja]}</b> de ${esc(p.hoja)}</li>`).join("");
+      const n = Object.values(porLargo[l]).reduce((s, x) => s + x.length, 0);
+      const areasDelLargo = DATOS.pestanas.filter(p => porLargo[l][p.hoja]);
+      const chips = areasDelLargo
+        .map(p => `<li class="chip"><b>${porLargo[l][p.hoja].length}</b> de ${esc(p.hoja)}</li>`).join("");
+      const nombres = areasDelLargo
+        .flatMap(p => porLargo[l][p.hoja].slice().sort((x, y) => x.localeCompare(y, "es", { numeric: true })))
+        .map(esc).join(" · ");
       return `<div class="fila-largo">
         <div class="fl-tit"><b>${n}</b> ${n === 1 ? "máquina" : "máquinas"} en ${esc(mostrarLargo(l))}</div>
         <ul class="chips">${chips}</ul>
+        <p class="fl-maq">${nombres}</p>
       </div>`;
     }).join("");
 
