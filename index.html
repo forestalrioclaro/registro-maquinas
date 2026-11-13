@@ -458,7 +458,8 @@ async function cargarResumen(){
   try{
     const [datos, promedios] = await Promise.all([
       Promise.all(DATOS.pestanas.map(p => api({ accion:"leer", hoja:p.hoja, fecha:fechaPedida }))),
-      api({ accion:"promedios", fecha:fechaPedida }).catch(() => null)   // si falla, el resto del resumen igual se muestra
+      api({ accion:"mes", fecha:fechaPedida })   // mismos datos que el calendario: el mes completo
+        .then(r => promediosDelMes((r && r.dias) || {})).catch(() => null)   // si falla, el resto del resumen igual se muestra
     ]);
     if (fechaPedida !== fechaActual || !esResumen()) return;   // el usuario cambió de pestaña o de fecha
 
@@ -529,7 +530,17 @@ async function cargarResumen(){
   }
 }
 
-/* Tarjetas con el promedio diario de máquinas operativas del mes y del año */
+/* Promedio diario de máquinas operativas de cada área en el mes completo:
+   suma de operativas de cada día con registro ÷ cantidad de días con registro de esa área */
+function promediosDelMes(dias){
+  return DATOS.pestanas.map(p => {
+    let n = 0, total = 0;
+    Object.keys(dias).forEach(k => { if (p.hoja in dias[k]) { n++; total += Number(dias[k][p.hoja]) || 0; } });
+    return { area: p.hoja, mes: { dias: n, total, promedio: n ? total / n : null } };
+  });
+}
+
+/* Tarjetas con el promedio diario de máquinas operativas del mes */
 function dibujarPromedios(promedios, fechaISO){
   if (!promedios) return "";
   const [y, m] = fechaISO.split("-").map(Number);
@@ -560,13 +571,12 @@ async function cargarCalendario(){
   const fechaPedida = fechaActual;
   const vigente = () => fechaPedida === fechaActual && esCalendario();
   try{
-    const [r, promedios] = await Promise.all([
-      api({ accion:"mes", fecha:fechaPedida }),
-      api({ accion:"promedios", fecha:fechaPedida }).catch(() => null)   // si falla, el calendario igual se muestra
-    ]);
+    const r = await api({ accion:"mes", fecha:fechaPedida });
     if (!vigente()) return;
-    caja.innerHTML = `<div class="cal-prom">${dibujarPromedios(promedios, fechaPedida)}</div>` +
-      dibujarCalendario(fechaPedida, (r && r.dias) || {});
+    const dias = (r && r.dias) || {};
+    // Las tarjetas salen de los mismos datos que la grilla: siempre coinciden con los días que se ven
+    caja.innerHTML = `<div class="cal-prom">${dibujarPromedios(promediosDelMes(dias), fechaPedida)}</div>` +
+      dibujarCalendario(fechaPedida, dias);
     caja.querySelectorAll(".cuadrante").forEach(c => c.onclick = () => {   // tarjeta de promedio → pestaña del área
       pestanaActual = Number(c.dataset.i); dibujarPestanas(); cargarPestana();
     });
