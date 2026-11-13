@@ -119,6 +119,27 @@ main{max-width:880px;margin:0 auto;padding:20px}
 .separador span{white-space:nowrap}
 .prom .c-num{font-size:2.1rem}
 .prom .c-sec b{color:var(--texto)}
+/* ---------- Pestaña Calendario ---------- */
+.cal-cab{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 8px}
+.cal-tit{font-family:"Raleway","Lato",sans-serif;font-weight:800;font-size:1.3rem;margin:0}
+.cal-sub{color:var(--gris);font-size:.9rem}
+.cal-ley{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;font-size:.85rem}
+.cal-fds-ley{display:inline-flex;align-items:center;gap:6px;color:var(--gris)}
+.cal-fds-ley i{width:14px;height:14px;background:#EDEDEE;border:1px solid var(--linea);border-radius:3px;display:inline-block}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cal-h{font-size:.8rem;color:var(--gris);text-align:center;font-weight:700;padding:2px 0}
+.dia{background:var(--superficie);border:1px solid var(--linea);border-radius:8px;min-height:104px;padding:6px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.dia.vacio{background:transparent;border-style:dashed}
+.dia.fds{background:#EDEDEE}
+.dia.dia-hoy{border:2px solid var(--verde)}
+.dia.clic{cursor:pointer}
+.dia.clic:hover{box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.dn{font-size:.85rem;font-weight:700}
+.dia.fds .dn{color:var(--gris)}
+.cal-l{font-size:.78rem;border-radius:4px;padding:1px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal-l b{font-weight:800}
+.a0{background:#E6F7EE;color:#006B33}.a1{background:#E9EEF7;color:#1C4380}.a2{background:#E3F3F4;color:#13707A}.a3{background:#E5F4FB;color:#0F6E96}
+@media (max-width:640px){ .cal{gap:3px} .dia{min-height:78px;padding:4px} .dia .cal-l .nm{display:none} .dia .cal-l{font-size:.75rem;padding:1px 3px;text-align:center} }
 /* ---------- Aviso flotante que bloquea la pantalla mientras se guarda ---------- */
 .bloqueo{position:fixed;inset:0;z-index:100;background:rgba(43,44,46,.45);display:flex;align-items:center;justify-content:center;padding:20px}
 .bloqueo-caja{background:var(--superficie);border-radius:12px;padding:26px 30px;min-width:250px;max-width:90vw;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.25)}
@@ -204,6 +225,8 @@ main{max-width:880px;margin:0 auto;padding:20px}
   </section>
 
   <section id="pantallaResumen" class="oculto" aria-live="polite"></section>
+
+  <section id="pantallaCalendario" class="oculto" aria-live="polite"></section>
 </main>
 <footer class="pie"><a href="admin.html">Configuración</a></footer>
 
@@ -309,11 +332,13 @@ function dibujarPestanas(){
     `<button role="tab" aria-selected="${i===pestanaActual}" data-i="${i}">
        <span class="punto ${guardadas[p.hoja] ? "ok" : ""}" aria-hidden="true"></span>${esc(p.hoja)}
      </button>`).join("") +
-    `<button role="tab" class="tab-resumen" aria-selected="${esResumen()}" data-i="${DATOS.pestanas.length}">Resumen</button>`;
+    `<button role="tab" class="tab-resumen" aria-selected="${esResumen()}" data-i="${DATOS.pestanas.length}">Resumen</button>` +
+    `<button role="tab" class="tab-calendario" aria-selected="${esCalendario()}" data-i="${DATOS.pestanas.length + 1}">Calendario</button>`;
   $("pestanas").querySelectorAll("button").forEach(b =>
     b.onclick = () => { pestanaActual = Number(b.dataset.i); dibujarPestanas(); cargarPestana(); });
 }
 const esResumen = () => DATOS && pestanaActual === DATOS.pestanas.length;
+const esCalendario = () => DATOS && pestanaActual === DATOS.pestanas.length + 1;
 
 function dibujarMaquinas(){
   const p = DATOS.pestanas[pestanaActual];
@@ -392,7 +417,9 @@ function actualizarResumen(){
 }
 
 async function cargarPestana(){
+  if (esCalendario()) return cargarCalendario();
   if (esResumen()) return cargarResumen();
+  $("pantallaCalendario").classList.add("oculto");
   $("pantallaResumen").classList.add("oculto");
   $("pantallaRegistro").classList.remove("oculto");
   const p = DATOS.pestanas[pestanaActual];
@@ -420,6 +447,7 @@ async function cargarPestana(){
 /* ---------- Pestaña Resumen: las 4 áreas juntas, según lo guardado en la planilla ---------- */
 async function cargarResumen(){
   $("pantallaRegistro").classList.add("oculto");
+  $("pantallaCalendario").classList.add("oculto");
   const caja = $("pantallaResumen");
   caja.classList.remove("oculto");
   caja.innerHTML = `<div class="resumen"><p class="res-fecha">Cargando resumen…</p></div>`;
@@ -518,6 +546,71 @@ function dibujarPromedios(promedios, fechaISO){
   }).join("");
   return `<div class="separador"><span>Promedio diario de máquinas operativas · ${nombreMes} ${y}</span></div>
     <div class="cuadrantes prom">${tarjetas}</div>`;
+}
+
+/* ---------- Pestaña Calendario: máquinas operativas por día y por área en el mes ---------- */
+async function cargarCalendario(){
+  $("pantallaRegistro").classList.add("oculto");
+  $("pantallaResumen").classList.add("oculto");
+  const caja = $("pantallaCalendario");
+  caja.classList.remove("oculto");
+  caja.innerHTML = `<div class="resumen"><p class="res-fecha">Cargando calendario…</p></div>`;
+  aviso("");
+  const fechaPedida = fechaActual;
+  const vigente = () => fechaPedida === fechaActual && esCalendario();
+  try{
+    const r = await api({ accion:"mes", fecha:fechaPedida });
+    if (!vigente()) return;
+    caja.innerHTML = dibujarCalendario(fechaPedida, (r && r.dias) || {});
+    caja.querySelectorAll(".dia[data-fecha]").forEach(d => {
+      const ir = () => {   // al tocar un día, abre el Resumen de ese día
+        fijarFecha(d.dataset.fecha);
+        guardadas = {}; estado("");
+        pestanaActual = DATOS.pestanas.length;
+        dibujarPestanas(); cargarPestana();
+      };
+      d.onclick = ir;
+      d.onkeydown = e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); ir(); } };
+    });
+  }catch(e){
+    if (!vigente()) return;
+    caja.innerHTML = "";
+    aviso(`No se pudo armar el calendario: ${esc(e.message)}.`);
+  }
+}
+
+function dibujarCalendario(fechaISO, dias){
+  const [y, m] = fechaISO.split("-").map(Number);
+  const nombreMes = new Date(y, m - 1, 1).toLocaleDateString("es-CL", { month:"long" });
+  const titulo = nombreMes.charAt(0).toUpperCase() + nombreMes.slice(1) + " " + y;
+  const desfase = (new Date(y, m - 1, 1).getDay() + 6) % 7;   // lunes = 0
+  const totalDias = new Date(y, m, 0).getDate();
+  const hoy = hoyISO();
+  const dos = n => String(n).padStart(2, "0");
+
+  const leyenda = DATOS.pestanas.map((p, i) => `<span class="cal-l a${i % 4}">■ ${esc(p.hoja)}</span>`).join("") +
+    `<span class="cal-fds-ley"><i></i>Sábado y domingo (horas extra)</span>`;
+
+  let celdas = ["Lun","Mar","Mié","Jue","Vie","Sáb","Dom"].map(d => `<div class="cal-h">${d}</div>`).join("");
+  for (let i = 0; i < desfase; i++) celdas += `<div class="dia vacio" aria-hidden="true"></div>`;
+  for (let d = 1; d <= totalDias; d++){
+    const iso = `${y}-${dos(m)}-${dos(d)}`;
+    const diaSemana = (desfase + d - 1) % 7;
+    const reg = dias[iso] || {};
+    const lineas = DATOS.pestanas.map((p, i) => p.hoja in reg
+      ? `<div class="cal-l a${i % 4}" title="${esc(p.hoja)}: ${reg[p.hoja]} operativas"><b>${dos(reg[p.hoja])}</b><span class="nm"> ${esc(p.hoja)}</span></div>`
+      : "").join("");
+    const clic = iso <= hoy;
+    celdas += `<div class="dia${diaSemana >= 5 ? " fds" : ""}${iso === hoy ? " dia-hoy" : ""}${clic ? " clic" : ""}"` +
+      (clic ? ` data-fecha="${iso}" role="button" tabindex="0" title="Ver el resumen del ${d}"` : "") +
+      `><span class="dn">${d}</span>${lineas}</div>`;
+  }
+  const relleno = (7 - (desfase + totalDias) % 7) % 7;
+  for (let i = 0; i < relleno; i++) celdas += `<div class="dia vacio" aria-hidden="true"></div>`;
+
+  return `<div class="cal-cab"><h2 class="cal-tit">${titulo}</h2><span class="cal-sub">Máquinas operativas por día</span></div>
+    <div class="cal-ley">${leyenda}</div>
+    <div class="cal">${celdas}</div>`;
 }
 
 /* ---------- Guardar ---------- */
