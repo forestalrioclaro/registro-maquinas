@@ -113,6 +113,12 @@ main{max-width:880px;margin:0 auto;padding:20px}
 .fl-tit b{color:var(--verde);font-size:1.25rem}
 .fila-largo .chips{margin:0}
 .fl-maq{flex-basis:100%;color:var(--gris);font-size:.9rem;margin:0}
+/* ---------- Promedios del mes y del año ---------- */
+.separador{display:flex;align-items:center;gap:12px;margin:26px 0 14px;color:var(--gris);font-family:"Raleway","Lato",sans-serif;font-weight:800;font-size:1.05rem}
+.separador::before,.separador::after{content:"";flex:1;height:2px;background:var(--verde);opacity:.6}
+.separador span{white-space:nowrap}
+.prom .c-num{font-size:2.1rem}
+.prom .c-sec b{color:var(--texto)}
 /* ---------- Aviso flotante que bloquea la pantalla mientras se guarda ---------- */
 .bloqueo{position:fixed;inset:0;z-index:100;background:rgba(43,44,46,.45);display:flex;align-items:center;justify-content:center;padding:20px}
 .bloqueo-caja{background:var(--superficie);border-radius:12px;padding:26px 30px;min-width:250px;max-width:90vw;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.25)}
@@ -420,7 +426,10 @@ async function cargarResumen(){
   aviso("");
   const fechaPedida = fechaActual;
   try{
-    const datos = await Promise.all(DATOS.pestanas.map(p => api({ accion:"leer", hoja:p.hoja, fecha:fechaPedida })));
+    const [datos, promedios] = await Promise.all([
+      Promise.all(DATOS.pestanas.map(p => api({ accion:"leer", hoja:p.hoja, fecha:fechaPedida }))),
+      api({ accion:"promedios", fecha:fechaPedida }).catch(() => null)   // si falla, el resto del resumen igual se muestra
+    ]);
     if (fechaPedida !== fechaActual || !esResumen()) return;   // el usuario cambió de pestaña o de fecha
 
     const areas = DATOS.pestanas.map((p, i) => {
@@ -478,7 +487,8 @@ async function cargarResumen(){
        <div class="tarjeta-largos">
          <h2 class="h-largos">Por largo</h2>
          ${filas || `<p class="res-sec" style="margin:0 0 12px">No hay máquinas operativas registradas este día.</p>`}
-       </div>`;
+       </div>
+       ${dibujarPromedios(promedios, fechaPedida)}`;
     caja.querySelectorAll(".cuadrante").forEach(c => c.onclick = () => {
       pestanaActual = Number(c.dataset.i); dibujarPestanas(); cargarPestana();
     });
@@ -487,6 +497,27 @@ async function cargarResumen(){
     caja.innerHTML = "";
     aviso(`No se pudo armar el resumen: ${esc(e.message)}.`);
   }
+}
+
+/* Tarjetas con el promedio diario de máquinas operativas del mes y del año */
+function dibujarPromedios(promedios, fechaISO){
+  if (!promedios) return "";
+  const [y, m] = fechaISO.split("-").map(Number);
+  const nombreMes = new Date(y, m - 1, 1).toLocaleDateString("es-CL", { month:"long" });
+  const num = v => v === null ? "—" : (Math.round(v * 10) / 10).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const dias = d => `${d} ${d === 1 ? "día" : "días"} con registro`;
+  const tarjetas = DATOS.pestanas.map((p, i) => {
+    const pr = promedios.find(x => x.area === p.hoja) || { mes:{ dias:0, promedio:null }, anio:{ dias:0, promedio:null } };
+    return `<button type="button" class="cuadrante" data-i="${i}" title="Ver ${esc(p.hoja)}">
+      <span class="c-area">${esc(p.hoja)}</span>
+      <span class="c-num">${num(pr.mes.promedio)}</span>
+      <span class="c-txt">${pr.mes.promedio === null ? "sin registros este mes" : "máquinas promedio en " + nombreMes}</span>
+      ${pr.mes.dias ? `<span class="c-sec">${dias(pr.mes.dias)}</span>` : ""}
+      <span class="c-sec">Año ${y}: <b>${num(pr.anio.promedio)}</b>${pr.anio.dias ? ` (${pr.anio.dias} ${pr.anio.dias === 1 ? "día" : "días"})` : ""}</span>
+    </button>`;
+  }).join("");
+  return `<div class="separador"><span>Promedio diario de máquinas operativas · ${nombreMes} ${y}</span></div>
+    <div class="cuadrantes prom">${tarjetas}</div>`;
 }
 
 /* ---------- Guardar ---------- */
