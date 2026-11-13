@@ -119,6 +119,8 @@ main{max-width:880px;margin:0 auto;padding:20px}
 .separador span{white-space:nowrap}
 .prom .c-num{font-size:2.1rem}
 .prom .c-sec b{color:var(--texto)}
+.cal-prom{margin:0 0 18px}
+.cal-prom .separador{margin-top:0}
 /* ---------- Pestaña Calendario ---------- */
 .cal-cab{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 8px}
 .cal-tit{font-family:"Raleway","Lato",sans-serif;font-weight:800;font-size:1.3rem;margin:0}
@@ -541,7 +543,6 @@ function dibujarPromedios(promedios, fechaISO){
       <span class="c-num">${num(pr.mes.promedio)}</span>
       <span class="c-txt">${pr.mes.promedio === null ? "sin registros este mes" : "máquinas promedio en " + nombreMes}</span>
       ${pr.mes.dias ? `<span class="c-sec">${dias(pr.mes.dias)}</span>` : ""}
-      <span class="c-sec">Año ${y}: <b>${num(pr.anio.promedio)}</b>${pr.anio.dias ? ` (${pr.anio.dias} ${pr.anio.dias === 1 ? "día" : "días"})` : ""}</span>
     </button>`;
   }).join("");
   return `<div class="separador"><span>Promedio diario de máquinas operativas · ${nombreMes} ${y}</span></div>
@@ -559,9 +560,16 @@ async function cargarCalendario(){
   const fechaPedida = fechaActual;
   const vigente = () => fechaPedida === fechaActual && esCalendario();
   try{
-    const r = await api({ accion:"mes", fecha:fechaPedida });
+    const [r, promedios] = await Promise.all([
+      api({ accion:"mes", fecha:fechaPedida }),
+      api({ accion:"promedios", fecha:fechaPedida }).catch(() => null)   // si falla, el calendario igual se muestra
+    ]);
     if (!vigente()) return;
-    caja.innerHTML = dibujarCalendario(fechaPedida, (r && r.dias) || {});
+    caja.innerHTML = `<div class="cal-prom">${dibujarPromedios(promedios, fechaPedida)}</div>` +
+      dibujarCalendario(fechaPedida, (r && r.dias) || {});
+    caja.querySelectorAll(".cuadrante").forEach(c => c.onclick = () => {   // tarjeta de promedio → pestaña del área
+      pestanaActual = Number(c.dataset.i); dibujarPestanas(); cargarPestana();
+    });
     caja.querySelectorAll(".dia[data-fecha]").forEach(d => {
       const ir = () => {   // al tocar un día, abre el Resumen de ese día
         fijarFecha(d.dataset.fecha);
