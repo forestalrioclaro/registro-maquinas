@@ -446,6 +446,16 @@ async function cargarPestana(){
   }
 }
 
+/* Contar formatos especiales en los datos de un área */
+function contarFormatosEspeciales(areaData){
+  const especiales = {Punta:0, 'Serrucho despuntador':0, 'Carguio contenedor':0};
+  Object.keys(areaData).forEach(maquina => {
+    const formato = (normalizar(areaData[maquina]) || '').trim();
+    if(formato in especiales) especiales[formato]++;
+  });
+  return especiales;
+}
+
 /* ---------- Pestaña Resumen: las 4 áreas juntas, según lo guardado en la planilla ---------- */
 async function cargarResumen(){
   $("pantallaRegistro").classList.add("oculto");
@@ -486,6 +496,13 @@ async function cargarResumen(){
       const otros = [];
       if (a.paradas) otros.push(`${a.paradas} sin producción`);
       if (a.sinDato) otros.push(`${a.sinDato} sin dato`);
+      const especiales = contarFormatosEspeciales(a.ex);
+      let formatosTexto = '';
+      if(especiales.Punta > 0) formatosTexto += especiales.Punta + ' en Punta · ';
+      if(especiales['Serrucho despuntador'] > 0) formatosTexto += especiales['Serrucho despuntador'] + ' en Serrucho despuntador · ';
+      if(especiales['Carguio contenedor'] > 0) formatosTexto += especiales['Carguio contenedor'] + ' en Carguio contenedor · ';
+      formatosTexto = formatosTexto.replace(/ · $/, '');
+      if(formatosTexto) otros.push(formatosTexto);
       return `<button type="button" class="cuadrante" data-i="${i}" title="Ver ${esc(a.hoja)}">
         <span class="c-area">${esc(a.hoja)}</span>
         <span class="c-num">${n}</span>
