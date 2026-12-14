@@ -447,9 +447,9 @@ async function cargarPestana(){
 }
 
 /* Contar formatos especiales en los datos de un área */
-function contarFormatosEspeciales(areaData){
+function contarFormatosEspeciales(operativas, areaData){
   const especiales = {Punta:0, 'Serrucho despuntador':0, 'Carguio contenedor':0};
-  Object.keys(areaData).forEach(maquina => {
+  operativas.forEach(maquina => {
     const formato = (normalizar(areaData[maquina]) || '').trim();
     if(formato in especiales) especiales[formato]++;
   });
@@ -496,7 +496,7 @@ async function cargarResumen(){
       const otros = [];
       if (a.paradas) otros.push(`${a.paradas} sin producción`);
       if (a.sinDato) otros.push(`${a.sinDato} sin dato`);
-      const especiales = contarFormatosEspeciales(a.ex);
+      const especiales = contarFormatosEspeciales(a.operativas, a.ex);
       let formatosTexto = '';
       if(especiales.Punta > 0) formatosTexto += especiales.Punta + ' en Punta · ';
       if(especiales['Serrucho despuntador'] > 0) formatosTexto += especiales['Serrucho despuntador'] + ' en Serrucho despuntador · ';
